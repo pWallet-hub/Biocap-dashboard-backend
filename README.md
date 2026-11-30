@@ -115,6 +115,7 @@ Interactive request and response documentation is also available from Swagger UI
 | `actorRole` | Role recorded at the time of the action. |
 | `targetModel` | `User`, `Blog`, or `Gallery`. |
 | `targetId` | MongoDB ID of the affected entity. |
+| `selfRegistration` | Set to `true` to return self-registration events only (includes the recorded request IP). |
 | `from` / `to` | Inclusive ISO-8601 timestamp bounds. |
 | `page` | 1-based page number; defaults to `1`. |
 | `limit` | Entries per page; defaults to `20`, maximum `100`. |
@@ -122,7 +123,7 @@ Interactive request and response documentation is also available from Swagger UI
 Results are ordered newest first. Example:
 
 ```http
-GET /api/admin/audit-logs?targetModel=User&action=user.create&page=1&limit=20
+GET /api/admin/audit-logs?targetModel=User&action=user.create&selfRegistration=true&from=2026-11-26T00:00:00.000Z&to=2026-11-29T00:00:00.000Z&limit=100
 Authorization: Bearer <access-token>
 ```
 

@@ -358,6 +358,10 @@ router.delete('/users/:id', adminOnly, asyncHandler(adminController.deleteUser))
  *         description: MongoDB ID of the affected entity.
  *         schema: { type: string, example: 66b98765dc43210987654321 }
  *       - in: query
+ *         name: selfRegistration
+ *         description: Set to true to return self-registration events only. Responses include the recorded request IP.
+ *         schema: { type: boolean, default: false }
+ *       - in: query
  *         name: from
  *         description: Include events at or after this ISO-8601 timestamp.
  *         schema: { type: string, format: date-time, example: '2026-11-01T00:00:00.000Z' }

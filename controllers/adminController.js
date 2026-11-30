@@ -352,6 +352,9 @@ exports.getAuditLogs = async (req, res) => {
   if (req.query.targetModel) filter.targetModel = req.query.targetModel;
   if (req.query.targetId) filter.targetId = req.query.targetId;
   if (req.query.actorRole) filter.actorRole = req.query.actorRole;
+  if (req.query.selfRegistration === 'true') {
+    filter['detail.selfRegistration'] = true;
+  }
 
   if (req.query.from || req.query.to) {
     filter.timestamp = {};
