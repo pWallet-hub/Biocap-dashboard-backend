@@ -30,7 +30,7 @@ const AuditLogSchema = new mongoose.Schema(
     // What was affected
     targetModel: {
       type: String,
-      enum: ['Blog', 'User', 'Gallery'],
+      enum: ['Blog', 'User', 'Gallery', 'IpBlock'],
       required: true,
     },
     targetId: {

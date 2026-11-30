@@ -12,6 +12,7 @@ const swaggerJsdoc = require('swagger-jsdoc');
 const connectDB = require('./config/db');
 const { connectRedis, disconnectRedis, isRedisReady } = require('./config/redis');
 const { apiLimiter, initRateLimiters } = require('./middleware/rateLimiter');
+const ipBlocker = require('./middleware/ipBlocker');
 const uploadRoutes = require('./routes/upload');
 const galleryRoutes = require('./routes/gallery');
 
@@ -543,6 +544,8 @@ app.use('/api', (req, res, next) => {
   if (mongoose.connection.readyState === 1) return next();
   return res.status(503).json({ error: 'Service temporarily unavailable: database not connected.' });
 });
+
+app.use('/api', ipBlocker);
 
 /**
  * @swagger

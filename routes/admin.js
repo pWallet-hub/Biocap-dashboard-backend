@@ -315,6 +315,95 @@ router.patch('/users/:id/reactivate', adminOnly, asyncHandler(adminController.re
  */
 router.delete('/users/:id', adminOnly, asyncHandler(adminController.deleteUser));
 
+// ─── IP Blocks (Admin Only) ──────────────────────────────────────────────────
+
+/**
+ * @swagger
+ * /api/admin/ip-blocks:
+ *   get:
+ *     summary: List blocked IP addresses
+ *     description: Blocks remain active until an administrator deletes them.
+ *     tags: [Admin Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema: { type: integer, minimum: 1, default: 1 }
+ *       - in: query
+ *         name: limit
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+ *     responses:
+ *       200:
+ *         description: Paginated blocked IP addresses, with the administrator who added each block.
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ *       403:
+ *         $ref: '#/components/responses/ForbiddenError'
+ */
+router.get('/ip-blocks', adminOnly, asyncHandler(adminController.listIpBlocks));
+
+/**
+ * @swagger
+ * /api/admin/ip-blocks:
+ *   post:
+ *     summary: Block an IPv4 or IPv6 address
+ *     description: Blocks the exact IP address from API access until an administrator removes the block.
+ *     tags: [Admin Management]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [ip]
+ *             properties:
+ *               ip: { type: string, example: '192.0.2.10' }
+ *               reason: { type: string, maxLength: 500, example: 'Repeated automated requests' }
+ *     responses:
+ *       201:
+ *         description: IP address blocked.
+ *       400:
+ *         description: Invalid IP address or reason.
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ *       403:
+ *         $ref: '#/components/responses/ForbiddenError'
+ *       409:
+ *         description: IP address is already blocked.
+ */
+router.post('/ip-blocks', adminOnly, asyncHandler(adminController.createIpBlock));
+
+/**
+ * @swagger
+ * /api/admin/ip-blocks/{id}:
+ *   delete:
+ *     summary: Unblock an IP address
+ *     tags: [Admin Management]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: MongoDB ID returned by GET /api/admin/ip-blocks.
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: IP address unblocked.
+ *       400:
+ *         description: Invalid IP block identifier.
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ *       403:
+ *         $ref: '#/components/responses/ForbiddenError'
+ *       404:
+ *         description: IP block not found.
+ */
+router.delete('/ip-blocks/:id', adminOnly, asyncHandler(adminController.removeIpBlock));
+
 // ─── Audit Logs (Admin Only) ─────────────────────────────────────────────────
 
 /**
@@ -325,7 +414,7 @@ router.delete('/users/:id', adminOnly, asyncHandler(adminController.deleteUser))
  *     description: >
  *       Returns successful action records newest first. Events include account creation, profile and role changes,
  *       account status changes, profile reviews, authentication/password events, blog lifecycle and editorial
- *       workflow, comment moderation, and gallery lifecycle actions. Failed requests are not represented as
+ *       workflow, comment moderation, gallery lifecycle, and IP-block management actions. Failed requests are not represented as
  *       successful business actions. Credential request fields and raw request bodies are excluded; selected
  *       workflow actions may include business notes in detail. Historical events from before audit coverage was
  *       added cannot be reconstructed.
@@ -352,7 +441,7 @@ router.delete('/users/:id', adminOnly, asyncHandler(adminController.deleteUser))
  *       - in: query
  *         name: targetModel
  *         description: Type of entity affected.
- *         schema: { type: string, enum: [Blog, User, Gallery] }
+ *         schema: { type: string, enum: [Blog, User, Gallery, IpBlock] }
  *       - in: query
  *         name: targetId
  *         description: MongoDB ID of the affected entity.

@@ -58,6 +58,8 @@ All settings come from environment variables. `.env.example` lists every one wit
 | `PASSWORD_EXPIRY_DAYS` | `90` | Days before a password must change. |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | (none) | Only used if `RESEND_FROM` is not set. |
 
+In addition to the global API limit, registration, login, and password recovery share an authentication limit of 10 requests per IP per 15 minutes.
+
 Scripts only: `MONGODB_URI` (alias for `MONGO_URI`), `DRY_RUN` (see Tools).
 
 **Startup behavior:** the server listens first, then retries MongoDB every 5 to 60 seconds. While the database is down, API calls return `503` with a clear message. `/health` reports database status, and Redis status for information only.
@@ -113,7 +115,7 @@ Interactive request and response documentation is also available from Swagger UI
 | `action` | Exact action name, such as `user.create` or `blog.publish`. |
 | `actor` | MongoDB ID of the person who performed the action. |
 | `actorRole` | Role recorded at the time of the action. |
-| `targetModel` | `User`, `Blog`, or `Gallery`. |
+| `targetModel` | `User`, `Blog`, `Gallery`, or `IpBlock`. |
 | `targetId` | MongoDB ID of the affected entity. |
 | `selfRegistration` | Set to `true` to return self-registration events only (includes the recorded request IP). |
 | `from` / `to` | Inclusive ISO-8601 timestamp bounds. |
@@ -168,9 +170,37 @@ The global and gallery endpoints return:
 
 The user history endpoint groups results as `actionsOnThisUser` and `actionsPerformedByThisUser`. The blog history endpoint returns `{ "count": 1, "logs": [...] }`.
 
+## IP block management
+
+Administrators can block an exact IPv4 or IPv6 address across API routes. A block has no expiry and stays active until an admin removes it. CIDR ranges are not accepted. Blocking a shared office, campus, or mobile-carrier IP may affect multiple users. The endpoints require an admin bearer token:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/admin/ip-blocks?page=1&limit=20` | List blocks and the admin who created them. |
+| `POST` | `/api/admin/ip-blocks` | Block an IP address. |
+| `DELETE` | `/api/admin/ip-blocks/:id` | Remove a block using its MongoDB ID. |
+
+Create a block with:
+
+```http
+POST /api/admin/ip-blocks
+Authorization: Bearer <admin-access-token>
+Content-Type: application/json
+
+{
+  "ip": "192.0.2.10",
+  "reason": "Repeated automated requests"
+}
+```
+
+Only the exact address is blocked; use the IP recorded in the request or audit log. Blocked IPs receive `403` for API requests. To avoid locking administrators out, login, token refresh, SSO authentication, and the IP-block management endpoints remain reachable; normal authentication and rate limits still apply. Ensure `TRUST_PROXY` matches the deployed proxy chain so `req.ip` represents the client address.
+
+Creating or removing a block records an `ip_block.create` or `ip_block.remove` event in the admin audit log. These records use `targetModel=IpBlock`.
+
 ### Recorded action families
 
 - **Accounts and authentication:** `user.create`, `user.update`, `user.role_change`, `user.deactivate`, `user.reactivate`, `user.delete`, `user.review`, `user.login`, `user.logout`, `user.password_change`, `user.password_reset`, and `user.password_reset_requested`.
+- **IP blocks:** `ip_block.create` and `ip_block.remove`.
 - **Blogs and editorial workflow:** `blog.create`, `blog.update`, `blog.delete`, `blog.hard_delete`, `blog.restore`, `blog.submit`, `blog.review`, `blog.publish`, `blog.unpublish`, `blog.editor_proposal`, `blog.editor_proposal_notification`, `blog.editor_changes_accepted`, `blog.editor_changes_rejected`, `blog.editor_proposal_withdrawn`, `blog.mark_change_implemented`, and `blog.accept_editor_changes`.
 - **Comments:** `blog.comment_add`, `blog.comment_hide`, `blog.comment_unhide`, and `blog.comment_delete`.
 - **Gallery:** `gallery.create`, `gallery.update`, `gallery.publish`, `gallery.unpublish`, and `gallery.delete`.

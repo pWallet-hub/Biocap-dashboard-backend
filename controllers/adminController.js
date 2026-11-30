@@ -1,9 +1,12 @@
 const crypto = require('crypto');
+const mongoose = require('mongoose');
+const { isIP } = require('node:net');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Blog = require('../models/Blog');
 const AuditLog = require('../models/AuditLog');
+const IpBlock = require('../models/IpBlock');
 const { pickProfileFields, validateRole, validateRoleSpecificFields } = require('../middleware/validateUserInput');
 const { sendCredentialsEmail } = require('../utils/sendEmail');
 const { writeAuditLog } = require('../utils/auditLogger');
@@ -372,6 +375,72 @@ exports.getAuditLogs = async (req, res) => {
   ]);
 
   res.json(paginatedResponse(logs, total, { page, limit }));
+};
+
+exports.listIpBlocks = async (req, res) => {
+  const { page, limit, skip } = parsePagination(req.query);
+  const [blocks, total] = await Promise.all([
+    IpBlock.find({})
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate('blockedBy', 'username'),
+    IpBlock.countDocuments({}),
+  ]);
+
+  res.json(paginatedResponse(blocks, total, { page, limit }));
+};
+
+exports.createIpBlock = async (req, res) => {
+  const ip = typeof req.body?.ip === 'string' ? req.body.ip.trim().toLowerCase() : '';
+  if (isIP(ip) === 0) {
+    return res.status(400).json({ error: 'A valid IPv4 or IPv6 address is required.' });
+  }
+
+  if (req.body?.reason !== undefined && typeof req.body.reason !== 'string') {
+    return res.status(400).json({ error: 'Reason must be a string.' });
+  }
+  const reason = req.body?.reason?.trim() || undefined;
+
+  let block;
+  try {
+    block = await IpBlock.create({ ip, reason, blockedBy: req.user.id });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'This IP address is already blocked.' });
+    }
+    throw error;
+  }
+
+  await writeAuditLog({
+    req,
+    action: 'ip_block.create',
+    targetModel: 'IpBlock',
+    targetId: block._id,
+    targetLabel: ip,
+    detail: reason ? { reason } : undefined,
+  });
+
+  return res.status(201).json({ data: block });
+};
+
+exports.removeIpBlock = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid IP block identifier.' });
+  }
+
+  const block = await IpBlock.findByIdAndDelete(req.params.id);
+  if (!block) return res.status(404).json({ error: 'IP block not found.' });
+
+  await writeAuditLog({
+    req,
+    action: 'ip_block.remove',
+    targetModel: 'IpBlock',
+    targetId: block._id,
+    targetLabel: block.ip,
+  });
+
+  return res.json({ message: 'IP address unblocked.' });
 };
 
 exports.getBlogAuditTrail = async (req, res) => {
