@@ -512,7 +512,7 @@ const swaggerOptions = {
     },
   },
   // 🟢 5. SINGLE ROUTE PATTERN MATCHING (Prevents duplicate endpoint scanning)
-  apis: ['./routes/*.js', './server.js'],
+  apis: [path.join(__dirname, 'routes', '*.js'), path.join(__dirname, 'server.js')],
 };
 
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
