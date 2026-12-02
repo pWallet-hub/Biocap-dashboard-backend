@@ -306,9 +306,7 @@ exports.getDashboardStats = async (req, res) => {
       },
     ]),
     User.countDocuments({
-      role: { $in: EXTERNAL_CREATORS },
       profileReviewStatus: { $in: ['pending', 'needs_attention'] },
-      isActive: true,
     }),
     User.find({ lastLoginAt: { $exists: true } })
       .select('username firstName lastName role lastLoginAt loginCount')

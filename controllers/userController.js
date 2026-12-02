@@ -297,6 +297,9 @@ exports.reviewUser = async (req, res) => {
     });
 
     if (decision === 'verified') {
+      if (user.profileReviewStatus !== 'verified') {
+        user.isActive = true;
+      }
       user.profileReviewStatus = 'verified';
       user.lastProfileReviewNote = undefined;
     } else if (decision === 'needs_attention') {
@@ -337,10 +340,11 @@ exports.reviewUser = async (req, res) => {
 exports.getUserReviewQueue = async (req, res) => {
   try {
     const filter = {
-      role: { $in: EXTERNAL_CREATORS },
       profileReviewStatus: { $in: ['pending', 'needs_attention'] },
-      isActive: true,
     };
+    if (req.user.role === ROLES.COMMUNICATION_OFFICER) {
+      filter.role = { $in: EXTERNAL_CREATORS };
+    }
 
     const users = await User.find(filter)
       .select(USER_LIST_SELECT)

@@ -114,7 +114,7 @@ router.get('/users', authorize(...USER_MANAGERS), asyncHandler(userController.li
  * @swagger
  * /api/admin/users/review-queue:
  *   get:
- *     summary: External contributors awaiting profile verification
+ *     summary: Users awaiting account approval or profile verification
  *     tags: [Admin Management]
  *     security:
  *       - bearerAuth: []

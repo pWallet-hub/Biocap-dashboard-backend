@@ -92,7 +92,7 @@ function normalizeOrganizationName(org) {
  *                 type: string
  *     responses:
  *       201:
- *         description: Account created successfully
+ *         description: Account created successfully and is awaiting approval
  *       400:
  *         description: Validation error or profile already exists
  *       403:
@@ -172,6 +172,7 @@ router.post('/register', authLimiter, async (req, res) => {
       organizationLink,
       socialHandle,
       isPasswordResetRequired: false,
+      isActive: false,
     });
 
     await writeAuditLog({
@@ -187,7 +188,7 @@ router.post('/register', authLimiter, async (req, res) => {
     });
 
     res.status(201).json({
-      message: 'Account created successfully. You can now log in.',
+      message: 'Account created successfully. You can log in after a manager approves your account.',
       username: newUser.username,
       role: newUser.role,
     });
@@ -247,6 +248,9 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!user) return res.status(401).json({ message: 'Invalid credentials' });
 
     if (!user.isActive) {
+      if (['pending', 'needs_attention'].includes(user.profileReviewStatus)) {
+        return res.status(403).json({ message: 'Your account is awaiting approval. Please try again after it has been approved.' });
+      }
       return res.status(403).json({ message: 'This account has been deactivated. Contact an administrator.' });
     }
 
